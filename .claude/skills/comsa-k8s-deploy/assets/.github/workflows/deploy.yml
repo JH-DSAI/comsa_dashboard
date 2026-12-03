@@ -138,7 +138,7 @@ jobs:
         if [ -d "comsa_dashboard" ]; then
           cd comsa_dashboard && git pull
         else
-          git clone https://github.com/cliu238/comsa_dashboard.git && cd comsa_dashboard
+          git clone https://github.com/JH-DSAI/comsa_dashboard.git && cd comsa_dashboard
         fi
 
         # Apply manifests

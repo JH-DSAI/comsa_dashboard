@@ -240,7 +240,7 @@ GitHub Actions will:
 4. Rolling update with zero downtime
 
 **Monitor deployment:**
-- GitHub Actions: https://github.com/cliu238/comsa_dashboard/actions
+- GitHub Actions: https://github.com/JH-DSAI/comsa_dashboard/actions
 - Or SSH to cluster and watch pods:
 
 ```bash

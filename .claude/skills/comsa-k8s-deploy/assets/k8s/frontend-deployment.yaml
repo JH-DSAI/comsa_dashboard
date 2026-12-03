@@ -25,7 +25,7 @@ spec:
       - name: ghcr-secret
       containers:
       - name: frontend
-        image: ghcr.io/cliu238/comsa_dashboard-frontend:latest
+        image: ghcr.io/jh-dsai/comsa_dashboard-frontend:latest
         imagePullPolicy: Always
         securityContext:
           allowPrivilegeEscalation: false

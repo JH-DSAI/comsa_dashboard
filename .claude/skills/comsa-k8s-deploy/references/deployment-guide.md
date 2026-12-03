@@ -121,7 +121,7 @@ ssh cliu238@dslogin01.pha.jhu.edu
 ssh -p 14132 k8slgn.idies.jhu.edu
 
 # Copy project files
-git clone https://github.com/cliu238/comsa_dashboard.git
+git clone https://github.com/JH-DSAI/comsa_dashboard.git
 cd comsa_dashboard
 
 # Create .env file
@@ -262,7 +262,7 @@ kubectl describe pod <pod-name> -n comsa-dashboard
 
 ```bash
 # Check if images exist
-docker pull ghcr.io/cliu238/comsa-dashboard-backend:latest
+docker pull ghcr.io/jh-dsai/comsa_dashboard-backend:latest
 
 # Check if images are public or create imagePullSecrets
 ```
