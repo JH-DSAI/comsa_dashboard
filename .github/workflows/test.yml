@@ -51,13 +51,13 @@ jobs:
   # before the jsonlite install.
   #
   # DELIBERATELY NOT RUN HERE: tests/test_vacalibration_backend.R. It needs the
-  # vacalibration package (hence rstan, hence a long compile) AND it currently
-  # halts at section 2b on `object 'comsamoz_CCVAoutput' not found` — that
-  # dataset was restructured in vacalibration 2.x into comsamoz_public_broad /
-  # comsamoz_public_openVAout. Naming it here rather than globbing tests/ keeps
-  # that a stated exclusion instead of a silent skip (CLAUDE.md), and means
-  # adding a suite to tests/ does not quietly go uncovered — it just has to be
-  # listed, which is the point where you notice whether it needs vacalibration.
+  # vacalibration package (hence rstan, hence a long compile on a fresh runner).
+  # Run it locally with `Rscript tests/test_vacalibration_backend.R --input-only`
+  # (skips MCMC, under ~10s) or without the flag for the full run including
+  # MCMC (a few minutes). Naming it here rather than globbing tests/ keeps it a
+  # stated exclusion instead of a silent skip (CLAUDE.md), and means adding a
+  # suite to tests/ does not quietly go uncovered — it just has to be listed,
+  # which is the point where you notice whether it needs vacalibration.
   backend:
     runs-on: ubuntu-latest
     steps:

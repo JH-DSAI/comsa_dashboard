@@ -4,6 +4,8 @@ node_modules/
 .env.local
 *.log
 __pycache__/
+# R graphics device default output
+Rplots.pdf
 
 # Backend data files (keep folder structure)
 backend/data/jobs/*
