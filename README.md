@@ -1,350 +1,193 @@
 # VA Calibration Platform
 
-Web platform for processing verbal autopsy (VA) data and calibrating cause-of-death classifications using openVA and vacalibration R packages.
+A web platform for verbal autopsy (VA) data: assign causes of death with [openVA](https://cran.r-project.org/package=openVA) algorithms (InterVA, InSilicoVA, EAVA) and calibrate the resulting cause-specific mortality fractions (CSMFs) with the Bayesian [vacalibration](https://github.com/sandy-pramanik/vacalibration) package. Jobs run in the background; you follow their progress and download the results in the browser.
 
-## Prerequisites
+Hosted instance: https://dev.sites.idies.jhu.edu/comsa-dashboard
 
-- **R** (>= 4.0) with packages:
-  - plumber
-  - jsonlite
-  - uuid
-  - future
-  - openVA
-  - vacalibration
+## Quick start (Docker)
 
-- **Node.js** (>= 18)
+Works on macOS (Apple Silicon or Intel), Windows and Linux. You only need [Docker Desktop](https://www.docker.com/products/docker-desktop/); R, Node and PostgreSQL all run inside containers.
 
-## Installation
+1. Install Docker Desktop and start it.
+2. Get the code and create a `.env` file holding a secret for login tokens:
 
-### Backend (R)
+   ```bash
+   git clone https://github.com/JH-DSAI/comsa_dashboard.git
+   cd comsa_dashboard
+   printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
+   ```
 
-```bash
-# Install R packages
-Rscript -e "install.packages(c('plumber', 'jsonlite', 'uuid', 'future'))"
+3. Start the platform:
 
-# openVA and vacalibration should already be installed
-```
+   ```bash
+   docker compose up -d
+   ```
 
-### Frontend (React)
+   The first start downloads about 4 GB of prebuilt images. The backend then needs up to a minute to load its models.
 
-```bash
-cd frontend
-npm install
-```
+4. Open http://localhost:8080. Click **Register** to create an account, then sign in.
+5. Open **Demo Gallery** and launch a demo. A calibration demo finishes in well under a minute.
 
-## Starting the Application
-
-### 1. Start Backend Server
+To make your account an admin, which adds the **Users** page:
 
 ```bash
-cd backend
-Rscript run.R
+docker compose exec db psql -U postgres -d comsa_dashboard \
+  -c "UPDATE users SET role='admin' WHERE email='you@example.com';"
 ```
 
-The API will be available at `http://localhost:8000`
+Sign out and back in for the new role to take effect.
 
-### 2. Start Frontend Dev Server
+| Task | Command |
+|---|---|
+| Stop (keeps accounts and jobs) | `docker compose down` |
+| Update to the latest images | `docker compose pull && docker compose up -d` |
+| Follow the backend log | `docker compose logs -f backend` |
+| Delete everything, including the database | `docker compose down -v` |
 
-In a new terminal:
+Notes:
 
-```bash
-cd frontend
-npm run dev
-```
+- The images are built for `linux/amd64`. Apple Silicon Macs run them through Docker Desktop's Rosetta emulation automatically; it works, but long MCMC runs are slower than on an Intel or Linux machine.
+- The site is only reachable from your own computer (`127.0.0.1:8080`). Result files live inside the backend container, so download what you need before `docker compose down`.
+- Optional settings are described in [`.env.example`](.env.example).
 
-The web app will be available at `http://localhost:5173`
+## Using the platform
 
-## Frontend-Backend Connection
+- **Calibrate** runs calibration on causes that an algorithm has already assigned. Pick the algorithm(s) (InterVA, InSilicoVA, EAVA; two or more give an ensemble), the age group (neonate 0–27 days or child 1–59 months) and the country (Bangladesh, Ethiopia, Kenya, Mali, Mozambique, Sierra Leone, South Africa, or other), then upload one CSV per algorithm.
+- **Demo Gallery** runs ready-made examples, including openVA demos that assign causes from raw WHO2016 questionnaire data.
+- Each job has **Status**, **Log** and **Results** tabs. A calibration job's results show the uncalibrated and calibrated CSMFs with 95% intervals (chart and table) and the misclassification matrices; an openVA job's results show its CSMF table. Every table and chart has CSV/PNG/PDF download buttons, and **Download PDF Report** saves the whole page.
 
-The frontend connects to the backend API via the API client (`frontend/src/api/client.js`). The connection is configured differently for local development versus deployed environments.
+### Sample data
 
-### Local Development Mode
+Ready-to-upload files are in [`frontend/public/`](frontend/public/):
 
-When running `npm run dev`:
-- Frontend runs on `http://localhost:5173` (Vite dev server)
-- Backend must be running on `http://localhost:8000` (R plumber API)
-- API client defaults to `http://localhost:8000` (no environment file needed)
-- Direct connection from frontend to backend
+| File | Use with |
+|---|---|
+| `sample_interva_*.csv`, `sample_insilicova_*.csv`, `sample_eava_*.csv` | **Calibrate** (causes already assigned by that algorithm) |
+| `sample_openva_neonate.csv`, `sample_openva_child.csv` | The `openva` and `pipeline` job types of the API's `POST /jobs` (raw WHO2016 data) |
 
-**Important:** Ensure the backend server is running first before starting the frontend dev server.
+### Input formats
 
-### Deployed/Production Mode
+**openVA jobs (InterVA, InSilicoVA; API and demos):** WHO2016 CSV with an `ID` column plus the WHO2016 symptom indicators (`i004a`, `i019a`, …); values are `y` (yes), `n` (no) or `.` (missing).
 
-When deployed to Kubernetes:
-- Build process uses `.env.production` with `VITE_API_BASE_URL=/comsa-dashboard/api`
-- API base URL is baked into the bundle at build time
-- Frontend nginx server proxies `/api/*` requests to backend service
-- Browser makes requests to relative URLs like `/comsa-dashboard/api/health`
-
-### Configuration Summary
-
-| Mode       | Frontend URL              | Backend URL           | API Base URL            |
-|------------|---------------------------|-----------------------|-------------------------|
-| Local Dev  | http://localhost:5173     | http://localhost:8000 | http://localhost:8000   |
-| Deployed   | /comsa-dashboard          | comsa-backend:8000    | /comsa-dashboard/api    |
-
-## Usage
-
-1. Open `http://localhost:5173` in your browser
-2. Select job options:
-   - **Job Type**: Full Pipeline (openVA + Calibration), openVA only, or Calibration only
-   - **Algorithm**: InterVA (faster) or InSilicoVA (more accurate)
-   - **Age Group**: Neonate (0-27 days) or Child (1-59 months)
-   - **Country**: Mozambique (default)
-3. Upload a CSV file or click **Run Demo** to use sample data
-4. Monitor job progress in the Status and Log tabs
-5. View results with CSMF comparison table and chart
-6. Download output files (causes.csv, calibration_summary.csv)
-
-## Data Requirements
-
-### Sample Data Files
-
-Sample files are available in `frontend/public/`:
-
-- **openVA samples** (WHO2016 format):
-  - `sample_openva_neonate.csv` - Neonate deaths (0-27 days)
-  - `sample_openva_child.csv` - Child deaths (1-59 months)
-  - Use with job type: **openVA** (coding only) or **Pipeline** (coding + calibration)
-
-- **vacalibration samples** (ID + cause format):
-  - `sample_vacalibration_neonate.csv` - Pre-coded neonate causes
-  - `sample_vacalibration_child.csv` - Pre-coded child causes
-  - Use with job type: **Calibration** (calibration only)
-
-**To demonstrate misclassification matrices:** Upload an openVA sample and select **Pipeline** job type. The results will show cause assignments, CSMFs, calibration, and misclassification matrices with both table and heatmap views.
-
-### Input Data Formats
-
-#### openVA Jobs (InterVA, InSilicoVA)
-
-**Format:** WHO2016 CSV with 354 columns
-
-**Required columns:**
-- `ID` - Unique identifier for each death
-- WHO2016 symptom indicators (e.g., `i004a`, `i019a`, `i022a`, ...)
-- Values: `y` (yes), `n` (no), `.` (don't know/missing)
-
-**Example:**
 ```csv
 ID,i004a,i004b,i019a,i019b,...
 d1,n,y,y,n,...
-d2,y,n,n,y,...
 ```
 
-#### openVA Jobs (EAVA)
+**openVA jobs (EAVA):** the same WHO2016 columns plus `age` (age at death in days) and `fb_day0` (death on the first day of life, `y`/`n`). If they are missing, defaults are added: `age = 14`, `fb_day0 = "n"` for neonates and `age = 180`, `fb_day0 = "n"` for children.
 
-**Format:** WHO2016 CSV OR EAVA-specific format
+**Calibration jobs** accept two layouts:
 
-**Required columns:**
-- All WHO2016 columns (as above)
-- `age` - Age at death in days (numeric)
-- `fb_day0` - Death on first day of life (`y` or `n`)
+- **Long:** an `ID` column and a `cause` column with the WHO cause name.
 
-**Note:** If uploading WHO2016 data without `age` and `fb_day0` columns, the platform automatically adds default values:
-- Neonate: `age = 14` days, `fb_day0 = "n"`
-- Child: `age = 180` days, `fb_day0 = "n"`
+  ```csv
+  ID,cause
+  10004,Birth asphyxia
+  10006,Neonatal sepsis
+  ```
 
-#### Vacalibration Jobs
+- **Wide one-hot:** one 0/1 column per broad cause of the selected age group, exactly one `1` per row. An all-zero row counts as `Unspecified` and is excluded from calibration. The ID column may have any name, be unnamed, or be omitted (IDs become `row_1`, `row_2`, …).
 
-Two CSV layouts are accepted.
+  ```csv
+  ,congenital_malformation,pneumonia,sepsis_meningitis_inf,ipre,other,prematurity
+  uuid:004e4d7e-67eb-45d8-8cb4-dd1377e04bfe,0,1,0,0,0,0
+  ```
 
-**Format 1 (long):** CSV with ID and cause columns
+Causes must belong to the selected age group. The broad categories are:
 
-**Required columns:**
-- `ID` - Unique identifier (must match IDs from openVA output)
-- `cause` - WHO cause name (e.g., "Birth asphyxia", "Neonatal sepsis", "Pneumonia")
+- **Neonate (6):** congenital_malformation, pneumonia, sepsis_meningitis_inf, ipre, other, prematurity
+- **Child (9):** malaria, pneumonia, diarrhea, severe_malnutrition, hiv, injury, other, other_infections, nn_causes
 
-**Example:**
-```csv
-ID,cause
-10004,Birth asphyxia
-10006,Neonatal sepsis
-10008,Prematurity
-```
-
-**Format 2 (wide one-hot):** one 0/1 column per broad cause for the selected age group, plus an optional ID column
-
-- Exactly one `1` per row (the record's cause); every other column in that row is `0`.
-- A row of all `0`s is treated as `Unspecified` and excluded from calibration, same as the long format.
-- The ID column may have any name, be unnamed (as in the example below), or be omitted entirely -- IDs are then synthesized (`row_1`, `row_2`, ...).
-
-**Example** (neonate):
-```csv
-,congenital_malformation,pneumonia,sepsis_meningitis_inf,ipre,other,prematurity
-uuid:004e4d7e-67eb-45d8-8cb4-dd1377e04bfe,0,1,0,0,0,0
-```
-
-**Important:** Causes must match the selected age group. The platform maps WHO cause names to broad categories:
-- **Neonate (6 categories):** congenital_malformation, pneumonia, sepsis_meningitis_inf, ipre, other, prematurity
-- **Child (9 categories):** malaria, pneumonia, diarrhea, severe_malnutrition, hiv, injury, other, other_infections, nn_causes
-
-### Misclassification Matrices
-
-Misclassification matrices appear in results when running:
-- **Pipeline jobs** (openVA → vacalibration)
-- **Calibration-only jobs** (vacalibration)
-
-The matrices show:
-- **Rows:** CHAMPS causes (gold standard)
-- **Columns:** VA algorithm predicted causes
-- **Values:** Probabilities of misclassification
-- **Views:** Table (exact probabilities) and Heatmap (color gradient)
-- **Ensemble jobs:** Show separate matrix for each algorithm
-
-These matrices are pre-computed from CHAMPS validation data and used to calibrate cause-specific mortality fractions (CSMFs).
+The misclassification matrices shown with the results (rows: CHAMPS gold-standard causes; columns: the algorithm's predicted causes) come with vacalibration. They are estimated from CHAMPS validation data and are what the calibration corrects with. Ensemble jobs show one matrix per algorithm.
 
 ## Data retention
 
-Every job is deleted automatically 90 days after it completes (or, for a job that never
-completed, 90 days after it was created). Deleting a job also removes its logs,
-output-file records, and mirrored upload through the existing database cascade — there
-is no separate cleanup step and no user-facing delete action today. The backend runs
-this purge by itself, with no manual trigger; the window lives in exactly one place,
-`RETENTION_DAYS` in `backend/db/retention.R`. Download any results you want to keep
-before the window passes.
+Jobs are deleted automatically 90 days after they finish, together with their logs and uploaded files. The window is `RETENTION_DAYS` in `backend/db/retention.R`. Download any results you want to keep.
 
-## API Endpoints
+## Development setup (without Docker)
+
+For changing the code. Steps are for macOS with [Homebrew](https://brew.sh/).
+
+1. **Install the tools.** Install R 4.4+ from [CRAN](https://cran.r-project.org/bin/macosx/); rstan is most reliable with the CRAN build, so avoid Homebrew's `r`. Then install the rest with Homebrew:
+
+   ```bash
+   brew install node postgresql@16
+   brew install --cask temurin    # Java for rJava (used by InSilicoVA)
+   brew services start postgresql@16
+   ```
+
+2. **Install the R packages.** rstan compiles from source, so this takes a while.
+
+   ```bash
+   Rscript -e 'install.packages(c("plumber","jsonlite","uuid","future","later","RPostgres","pool","jose","sodium","rJava","openVA","EAVA","rstan","vacalibration"), repos="https://cloud.r-project.org")'
+   ```
+
+3. **Create the database:**
+
+   ```bash
+   createdb comsa_dashboard
+   psql -d comsa_dashboard -f backend/migrations/001_initial_schema.sql
+   psql -d comsa_dashboard -f backend/migrations/002_users.sql
+   ```
+
+4. **Configure the backend.** It reads `.env.local` from the repository root. Homebrew's PostgreSQL uses your macOS user name with no password:
+
+   ```bash
+   cat > .env.local <<EOF
+   PGHOST=localhost
+   PGPORT=5432
+   PGUSER=$(whoami)
+   PGDATABASE=comsa_dashboard
+   JWT_SECRET=$(openssl rand -hex 32)
+   EOF
+   ```
+
+5. **Run the backend and the frontend** in two terminals:
+
+   ```bash
+   cd backend && Rscript run.R                  # API on http://localhost:8000
+   cd frontend && npm install && npm run dev    # app on http://localhost:5173/comsa-dashboard/
+   ```
+
+### Tests
+
+```bash
+cd frontend && npm test                                     # frontend tests; starts the backend if it is not running
+Rscript tests/test_vacalibration_backend.R --input-only     # backend checks, ~10 s (add nothing for the full MCMC run)
+cd frontend && npm run test:e2e                             # Playwright end-to-end; needs the backend on :8000
+```
+
+## API
+
+All endpoints except `/health`, `/auth/register` and `/auth/login` need an `Authorization: Bearer <token>` header; the token comes from `/auth/login`. Under Docker the API is at `http://localhost:8080/comsa-dashboard/api`; in development it is at `http://localhost:8000`.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | /health | Health check |
-| POST | /jobs | Submit new job |
-| POST | /jobs/demo | Run demo with sample data |
-| GET | /jobs | List all jobs |
-| GET | /jobs/{id}/status | Get job status |
-| GET | /jobs/{id}/log | Get job log |
-| GET | /jobs/{id}/results | Get job results |
-| GET | /jobs/{id}/download/{file} | Download output file |
+| GET | `/health` | Health check |
+| POST | `/auth/register`, `/auth/login` | Create an account, get a token |
+| GET | `/auth/me` | Current user |
+| POST | `/jobs` | Submit a job (multipart upload) |
+| GET | `/demos/list` · POST `/demos/launch` | List and launch demos |
+| GET | `/jobs` | List your jobs |
+| GET | `/jobs/{id}/status`, `/log`, `/results` | Job status, log and results |
+| GET | `/jobs/{id}/download/{file}` | Download an output file |
 
-## Deployment
-
-The application is deployed to **JHU IDIES k8s-dev cluster** with automated CI/CD via GitHub Actions.
-
-**Live URL:** https://dev.sites.idies.jhu.edu/comsa-dashboard
-
-### Automatic Deployment (Recommended)
-
-Push code changes to master branch to trigger automatic deployment:
-
-```bash
-git add .
-git commit -m "Your changes"
-git push origin master
-```
-
-GitHub Actions will:
-1. Build Docker images for backend and frontend
-2. Push images to GitHub Container Registry (ghcr.io)
-3. Deploy to Kubernetes cluster
-4. Rolling update with zero downtime
-
-**Monitor deployment:**
-- GitHub Actions: https://github.com/JH-DSAI/comsa_dashboard/actions
-- Or SSH to cluster and watch pods:
-
-```bash
-ssh cliu238@dslogin01.pha.jhu.edu
-ssh -p 14132 k8slgn.idies.jhu.edu
-export KUBECONFIG=/var/k8s/users/cliu238/k8s-dev-comsa-dashboard-admins.conf
-watch kubectl get pods -n comsa-dashboard
-```
-
-### Manual Redeployment Options
-
-**Option 1: Restart pods without rebuilding**
-```bash
-ssh cliu238@dslogin01.pha.jhu.edu
-ssh -p 14132 k8slgn.idies.jhu.edu
-export KUBECONFIG=/var/k8s/users/cliu238/k8s-dev-comsa-dashboard-admins.conf
-
-# Restart deployments
-kubectl rollout restart deployment/comsa-backend -n comsa-dashboard
-kubectl rollout restart deployment/comsa-frontend -n comsa-dashboard
-
-# Watch rollout status
-kubectl rollout status deployment/comsa-backend -n comsa-dashboard
-kubectl rollout status deployment/comsa-frontend -n comsa-dashboard
-```
-
-**Option 2: Build and deploy manually**
-```bash
-# Build and push images
-scripts/build-images.sh
-
-# Deploy to cluster
-ssh cliu238@dslogin01.pha.jhu.edu
-ssh -p 14132 k8slgn.idies.jhu.edu
-export KUBECONFIG=/var/k8s/users/cliu238/k8s-dev-comsa-dashboard-admins.conf
-scripts/deploy.sh
-```
-
-### Verify Deployment
-
-```bash
-# Check pod status
-kubectl get pods -n comsa-dashboard
-
-# Check logs
-kubectl logs -f deployment/comsa-backend -n comsa-dashboard
-kubectl logs -f deployment/comsa-frontend -n comsa-dashboard
-
-# Test endpoints
-curl https://dev.sites.idies.jhu.edu/comsa-dashboard/api/health
-```
-
-### Deployment Architecture
-
-- **Frontend:** React app served by nginx on port 8080
-  - Nginx proxies `/api/*` requests to backend service at `http://comsa-backend:8000`
-  - API base URL is set to `/comsa-dashboard/api` during build (from `.env.production`)
-- **Backend:** R Plumber API on port 8000
-- **Database:** PostgreSQL (external at 172.23.53.49:5432)
-- **Container Registry:** GitHub Container Registry (ghcr.io)
-- **Image Pull Secret:** `ghcr-secret` for private registry authentication
-
-## Project Structure
+## Project structure
 
 ```
 comsa_dashboard/
-├── backend/
-│   ├── plumber.R          # API endpoints
-│   ├── run.R              # Server startup
-│   ├── Dockerfile         # Backend container image
-│   ├── jobs/
-│   │   └── processor.R    # Job processing logic
-│   └── data/
-│       ├── jobs/          # Job JSON files
-│       ├── uploads/       # Uploaded files
-│       └── outputs/       # Result files
-├── frontend/
-│   ├── src/
-│   │   ├── api/
-│   │   │   └── client.js  # API client
-│   │   ├── components/
-│   │   │   ├── JobForm.jsx
-│   │   │   ├── JobList.jsx
-│   │   │   └── JobDetail.jsx
-│   │   ├── App.jsx
-│   │   └── App.css
-│   ├── Dockerfile         # Frontend container image
-│   ├── vite.config.js     # Vite build config
-│   └── package.json
-├── k8s/                   # Kubernetes manifests
-│   ├── backend-deployment.yaml
-│   ├── frontend-deployment.yaml
-│   ├── ingress.yaml
-│   └── secrets.yaml
-├── scripts/               # Deployment scripts
-│   ├── build-images.sh
-│   ├── deploy.sh
-│   ├── setup-secrets.sh
-│   └── setup-ghcr-secret.sh
-├── .github/workflows/     # CI/CD pipeline
-│   └── deploy.yml
-└── README.md
+├── backend/             R plumber API (plumber.R, run.R), job code in jobs/, SQL in migrations/
+├── frontend/            React + Vite app; sample CSVs in public/
+├── docker-compose.yml   Local stack used by the quick start
+├── docker/nginx.conf    Local routing, mirrors the k8s ingress
+├── k8s/                 Kubernetes manifests for the hosted instance
+├── tests/               Backend (R) test suites
+└── docs/                Troubleshooting and deployment notes
 ```
 
-## Troubleshooting
+## More
 
-Known issues and fixes (for example, Stan model compilation errors in vacalibration) are collected in [docs/troubleshooting.md](docs/troubleshooting.md).
+- [docs/troubleshooting.md](docs/troubleshooting.md): known issues and fixes, for example Stan model compilation errors.
+- [docs/deployment.md](docs/deployment.md): how the hosted instance is built and deployed.
+- Citation: see [CITATION.cff](CITATION.cff).
+- License: Apache 2.0, see [LICENSE](LICENSE).

@@ -1,0 +1,59 @@
+# Run the whole VA Calibration Platform locally: `docker compose up`, then open
+# http://localhost:8080/comsa-dashboard/  (see README "Quick start").
+#
+# Uses the prebuilt public images, so nothing is compiled locally. They are
+# linux/amd64; Apple Silicon Macs run them through Docker Desktop's Rosetta
+# emulation (works, MCMC is somewhat slower). To build from source instead:
+# `docker compose build` after uncommenting the `build:` lines.
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: comsa_dashboard
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      # Run once, on the first start with an empty volume. Migration 003 is
+      # applied by the backend itself at startup.
+      - ./backend/migrations/001_initial_schema.sql:/docker-entrypoint-initdb.d/001.sql:ro
+      - ./backend/migrations/002_users.sql:/docker-entrypoint-initdb.d/002.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d comsa_dashboard"]
+      interval: 5s
+      retries: 20
+
+  backend:
+    image: ghcr.io/jh-dsai/comsa_dashboard-backend:latest
+    # build: { context: ., dockerfile: backend/Dockerfile }
+    platform: linux/amd64
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      PGDATABASE: comsa_dashboard
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env first, see README Quick start}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    image: ghcr.io/jh-dsai/comsa_dashboard-frontend:latest
+    # build: { context: ., dockerfile: frontend/Dockerfile }
+    platform: linux/amd64
+    volumes:
+      # Same routing as the production ingress: /comsa-dashboard/api/ -> backend.
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    # nginx runs as non-root and writes its pid to /run; k8s mounts an emptyDir
+    # there, so do the same.
+    tmpfs:
+      - /run:mode=1777
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      - backend
+
+volumes:
+  db-data:

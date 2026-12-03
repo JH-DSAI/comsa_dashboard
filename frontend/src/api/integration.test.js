@@ -4,6 +4,26 @@ import { resolve } from 'path'
 
 const API_BASE = process.env.VITE_API_BASE || 'http://localhost:8000'
 let backendProcess = null
+let auth = {}
+
+// /jobs needs a JWT since the auth system landed: register a throwaway user and log in.
+// plumber boxes scalars, so the token arrives as ["..."].
+async function login() {
+  const email = `integration-${Date.now()}@example.com`
+  const password = 'Integration-test-1'
+  const json = { 'Content-Type': 'application/json' }
+  const reg = await fetch(`${API_BASE}/auth/register`, {
+    method: 'POST', headers: json,
+    body: JSON.stringify({ email, password, name: 'Integration test', organization: '' }),
+  })
+  if (!reg.ok) throw new Error(`register failed: HTTP ${reg.status}`)
+  const res = await fetch(`${API_BASE}/auth/login`, {
+    method: 'POST', headers: json, body: JSON.stringify({ email, password }),
+  })
+  if (!res.ok) throw new Error(`login failed: HTTP ${res.status}`)
+  const { token } = await res.json()
+  return { Authorization: `Bearer ${[].concat(token)[0]}` }
+}
 
 async function isBackendUp() {
   try {
@@ -24,8 +44,11 @@ async function waitForBackend(maxWaitMs = 30000) {
 }
 
 beforeAll(async () => {
-  if (await isBackendUp()) return
+  if (!(await isBackendUp())) await startBackend()
+  auth = await login()
+}, 35000)
 
+async function startBackend() {
   const backendDir = resolve(import.meta.dirname, '../../../backend')
   // Keep auto-started backend on the same port as API_BASE (default 8000)
   const port = new URL(API_BASE).port || '8000'
@@ -43,7 +66,7 @@ beforeAll(async () => {
     backendProcess = null
     throw new Error('Backend failed to start within 30s')
   }
-}, 35000)
+}
 
 afterAll(() => {
   if (backendProcess) {
@@ -61,7 +84,7 @@ describe('Backend API integration', () => {
   })
 
   it('GET /jobs returns jobs array', async () => {
-    const res = await fetch(`${API_BASE}/jobs`)
+    const res = await fetch(`${API_BASE}/jobs`, { headers: auth })
     expect(res.ok).toBe(true)
     const data = await res.json()
     expect(data).toHaveProperty('jobs')
@@ -80,7 +103,7 @@ describe('Backend API integration', () => {
       n_burn: '1000',
       n_thin: '1',
     })
-    const res = await fetch(`${API_BASE}/jobs/demo?${params}`, { method: 'POST' })
+    const res = await fetch(`${API_BASE}/jobs/demo?${params}`, { method: 'POST', headers: auth })
     expect(res.ok).toBe(true)
     const data = await res.json()
     expect(data).toHaveProperty('job_id')
