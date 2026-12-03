@@ -1,7 +1,7 @@
 ---
 slug: issue-104-matrix-mismatch
 status: resolved
-trigger: "看一下gh issue #104 ，顺便看看sandi是submit https://dev.sites.idies.jhu.edu/comsa-dashboard 的哪一个job？"
+trigger: "Look at gh issue #104, and also check which job sandi submitted on https://dev.sites.idies.jhu.edu/comsa-dashboard"
 created: 2026-07-28
 updated: 2026-07-28
 resolution: >
