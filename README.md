@@ -54,7 +54,7 @@ Notes:
 
 - **Calibrate** runs calibration on causes that an algorithm has already assigned. Pick the algorithm(s) (InterVA, InSilicoVA, EAVA; two or more give an ensemble), the age group (neonate 0–27 days or child 1–59 months) and the country (Bangladesh, Ethiopia, Kenya, Mali, Mozambique, Sierra Leone, South Africa, or other), then upload one CSV per algorithm.
 - **Demo Gallery** runs ready-made examples, including openVA demos that assign causes from raw WHO2016 questionnaire data.
-- Each job shows its status and log, then the uncalibrated and calibrated CSMFs (table and chart) and the misclassification matrices. Output files (`calibration_summary.csv`, `misclass_matrix.csv`, and `causes.csv` for openVA jobs) can be downloaded.
+- Each job has **Status**, **Log** and **Results** tabs. A calibration job's results show the uncalibrated and calibrated CSMFs with 95% intervals (chart and table) and the misclassification matrices; an openVA job's results show its CSMF table. Every table and chart has CSV/PNG/PDF download buttons, and **Download PDF Report** saves the whole page.
 
 Jobs are deleted automatically 90 days after they finish, together with their logs and uploaded files. The window is `RETENTION_DAYS` in `backend/db/retention.R`. Download any results you want to keep.
 
@@ -150,7 +150,7 @@ For changing the code. Steps are for macOS with [Homebrew](https://brew.sh/).
 ### Tests
 
 ```bash
-cd frontend && npm test                                     # frontend unit tests
+cd frontend && npm test                                     # frontend tests; starts the backend if it is not running
 Rscript tests/test_vacalibration_backend.R --input-only     # backend checks, ~10 s (add nothing for the full MCMC run)
 cd frontend && npm run test:e2e                             # Playwright end-to-end; needs the backend on :8000
 ```
