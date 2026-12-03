@@ -344,3 +344,7 @@ comsa_dashboard/
 │   └── deploy.yml
 └── README.md
 ```
+
+## Troubleshooting
+
+Known issues and fixes (for example, Stan model compilation errors in vacalibration) are collected in [docs/troubleshooting.md](docs/troubleshooting.md).
