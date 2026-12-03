@@ -56,8 +56,6 @@ Notes:
 - **Demo Gallery** runs ready-made examples, including openVA demos that assign causes from raw WHO2016 questionnaire data.
 - Each job has **Status**, **Log** and **Results** tabs. A calibration job's results show the uncalibrated and calibrated CSMFs with 95% intervals (chart and table) and the misclassification matrices; an openVA job's results show its CSMF table. Every table and chart has CSV/PNG/PDF download buttons, and **Download PDF Report** saves the whole page.
 
-Jobs are deleted automatically 90 days after they finish, together with their logs and uploaded files. The window is `RETENTION_DAYS` in `backend/db/retention.R`. Download any results you want to keep.
-
 ### Sample data
 
 Ready-to-upload files are in [`frontend/public/`](frontend/public/):
@@ -102,6 +100,10 @@ Causes must belong to the selected age group. The broad categories are:
 
 The misclassification matrices shown with the results (rows: CHAMPS gold-standard causes; columns: the algorithm's predicted causes) come with vacalibration. They are estimated from CHAMPS validation data and are what the calibration corrects with. Ensemble jobs show one matrix per algorithm.
 
+## Data retention
+
+Jobs are deleted automatically 90 days after they finish, together with their logs and uploaded files. The window is `RETENTION_DAYS` in `backend/db/retention.R`. Download any results you want to keep.
+
 ## Development setup (without Docker)
 
 For changing the code. Steps are for macOS with [Homebrew](https://brew.sh/).
@@ -109,9 +111,9 @@ For changing the code. Steps are for macOS with [Homebrew](https://brew.sh/).
 1. **Install the tools.** Install R 4.4+ from [CRAN](https://cran.r-project.org/bin/macosx/); rstan is most reliable with the CRAN build, so avoid Homebrew's `r`. Then install the rest with Homebrew:
 
    ```bash
-   brew install node postgresql@16 openjdk
+   brew install node postgresql@16
+   brew install --cask temurin    # Java for rJava (used by InSilicoVA)
    brew services start postgresql@16
-   sudo R CMD javareconf   # lets rJava find the Homebrew JDK
    ```
 
 2. **Install the R packages.** rstan compiles from source, so this takes a while.
