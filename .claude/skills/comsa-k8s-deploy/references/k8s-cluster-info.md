@@ -98,8 +98,8 @@ Pods have outbound internet access for:
 ## Container Registry
 
 **GitHub Container Registry (ghcr.io)** is used for images:
-- `ghcr.io/cliu238/comsa-dashboard-backend:latest`
-- `ghcr.io/cliu238/comsa-dashboard-frontend:latest`
+- `ghcr.io/jh-dsai/comsa_dashboard-backend:latest`
+- `ghcr.io/jh-dsai/comsa_dashboard-frontend:latest`
 
 Images are automatically built and pushed by GitHub Actions.
 

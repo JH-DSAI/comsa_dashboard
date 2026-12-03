@@ -13,8 +13,10 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  BACKEND_IMAGE_NAME: ${{ github.repository }}-backend
-  FRONTEND_IMAGE_NAME: ${{ github.repository }}-frontend
+  # Lowercase literal: docker rejects uppercase repo names, and github.repository
+  # is "JH-DSAI/comsa_dashboard" since the repo moved to the JH-DSAI org.
+  BACKEND_IMAGE_NAME: jh-dsai/comsa_dashboard-backend
+  FRONTEND_IMAGE_NAME: jh-dsai/comsa_dashboard-frontend
 
 jobs:
   check-changes:
@@ -27,11 +29,15 @@ jobs:
     - uses: dorny/paths-filter@v3
       id: filter
       with:
+        # deploy.yml is in both filters: a pipeline change (e.g. the image names)
+        # must rebuild both images, or the manifests can point at tags never pushed.
         filters: |
           backend:
             - 'backend/**'
+            - '.github/workflows/deploy.yml'
           frontend:
             - 'frontend/**'
+            - '.github/workflows/deploy.yml'
 
   build-and-push:
     needs: check-changes
@@ -240,9 +246,9 @@ jobs:
         # Clone/update repository
         cd ~
         if [ -d "comsa_dashboard" ]; then
-          cd comsa_dashboard && git pull
+          cd comsa_dashboard && git remote set-url origin https://github.com/JH-DSAI/comsa_dashboard.git && git pull
         else
-          git clone https://github.com/cliu238/comsa_dashboard.git && cd comsa_dashboard
+          git clone https://github.com/JH-DSAI/comsa_dashboard.git && cd comsa_dashboard
         fi
 
         # Apply manifests
