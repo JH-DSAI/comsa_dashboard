@@ -1,7 +1,7 @@
 ---
 slug: issue-105-calibrate-disabled
 status: resolved  # issue #105 CLOSED/COMPLETED on GitHub (PR #106 merged); archived 2026-07-28
-trigger: "gh 检查一下 issue #105"
+trigger: "Check gh issue #105"
 created: 2026-07-28
 updated: 2026-07-28
 ---
