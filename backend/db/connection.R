@@ -92,8 +92,8 @@ get_db_pool <- function() {
     .db_pool <<- dbPool(
       drv = Postgres(),
       host = Sys.getenv("PGHOST", "localhost"),
-      port = as.integer(Sys.getenv("PGPORT", "5433")),
-      user = Sys.getenv("PGUSER", "eric"),
+      port = as.integer(Sys.getenv("PGPORT", "5432")),
+      user = Sys.getenv("PGUSER", "postgres"),
       password = Sys.getenv("PGPASSWORD"),
       dbname = Sys.getenv("PGDATABASE", "comsa_dashboard"),
       minSize = 0,  # Don't pre-create connections - create on demand
